@@ -375,5 +375,13 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
 
+-- Ensure authenticated role has table privileges (RLS enforces per-user row isolation)
+grant usage on schema public to anon, authenticated;
+grant select, insert, update on table public.profiles to authenticated;
+grant select, insert, update, delete on table public.categories to authenticated;
+grant select, insert, update, delete on table public.expenses to authenticated;
+grant select, insert, update, delete on table public.budgets to authenticated;
+grant select, insert, update, delete on table public.sync_metadata to authenticated;
+
 -- Reload PostgREST schema cache so API endpoints see new tables immediately
 notify pgrst, 'reload schema';
