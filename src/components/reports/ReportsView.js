@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useExpenses } from "@/hooks/use-expenses";
 import { useQuickAdd } from "@/components/expenses/QuickAddProvider";
+import { ReportAssistantChat } from "@/components/assistant/ReportAssistantChat";
 import { buildMonthlyReport } from "@/services/report-service";
 import { generateExpensesCsv } from "@/lib/utils/export-import";
 import { formatDisplayDate, formatINR, getKolkataDateString } from "@/lib/utils/format";
@@ -417,6 +418,8 @@ export function ReportsView() {
           </div>
         </>
       )}
+
+      <ReportAssistantChat />
     </div>
   );
 }

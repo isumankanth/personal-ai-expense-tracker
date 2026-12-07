@@ -11,6 +11,7 @@ import {
   parseAndValidateImportCsv,
   validateBackupPayload,
 } from "../src/lib/utils/export-import.js";
+import { buildFinancialContextSummary } from "../src/lib/ai/report-assistant.js";
 
 test("normalizeAiParseResult handles missing amount/description, refunds, and never guesses payment method", () => {
   const missingAmount = normalizeAiParseResult(
@@ -168,4 +169,74 @@ test("CSV export, CSV import preview, and JSON backup validation work safely", (
 
   const badBackup = validateBackupPayload({ invalid: true });
   assert.equal(badBackup.valid, false);
+});
+
+test("buildFinancialContextSummary aggregates expenses, monthly rollups, payment methods, and budgets", () => {
+  const categories = [
+    { id: "cat-food", name: "Food & Drinks", parent_id: null },
+    { id: "cat-travel", name: "Transportation", parent_id: null },
+  ];
+  const expenses = [
+    {
+      id: "e1",
+      amount: 150,
+      description: "Lunch",
+      category_id: "cat-food",
+      parent_category_id: "cat-food",
+      category_name: "Food & Drinks",
+      expense_date: "2026-12-07",
+      expense_time: "13:00:00",
+      payment_method: "upi",
+      transaction_type: "expense",
+      input_method: "voice",
+    },
+    {
+      id: "e2",
+      amount: 500,
+      description: "Petrol",
+      category_id: "cat-travel",
+      parent_category_id: "cat-travel",
+      category_name: "Transportation",
+      expense_date: "2026-11-20",
+      expense_time: "18:00:00",
+      payment_method: "cash",
+      transaction_type: "expense",
+      input_method: "manual",
+    },
+    {
+      id: "e3",
+      amount: 50,
+      description: "Cashback",
+      category_id: "cat-food",
+      category_name: "Food & Drinks",
+      expense_date: "2026-12-05",
+      expense_time: "10:00:00",
+      payment_method: "upi",
+      transaction_type: "refund",
+      input_method: "manual",
+    },
+  ];
+  const budgets = [
+    { id: "b1", category_id: null, amount: 5000, budget_month: "2026-12-01" },
+    { id: "b2", category_id: "cat-food", amount: 2000, budget_month: "2026-12-01" },
+  ];
+
+  const summary = buildFinancialContextSummary(
+    expenses,
+    categories,
+    budgets,
+    "2026-12-07"
+  );
+
+  assert.equal(summary.totals.totalRecordCount, 3);
+  assert.equal(summary.totals.lifetimeExpenseTotal, 650);
+  assert.equal(summary.totals.lifetimeCreditTotal, 50);
+  assert.equal(summary.monthlyRollup.length, 2);
+  assert.equal(summary.currentMonthReport.overview.totalSpending, 150);
+  assert.equal(summary.previousMonthReport.overview.totalSpending, 500);
+  assert.equal(summary.budgets[0].spent, 150);
+  assert.equal(summary.budgets[0].remaining, 4850);
+  assert.equal(summary.budgets[1].scope, "Food & Drinks");
+  assert.equal(summary.budgets[1].spent, 150);
+  assert.equal(summary.recentTransactions.length, 3);
 });

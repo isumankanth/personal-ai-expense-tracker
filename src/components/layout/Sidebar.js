@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSyncExternalStore } from "react";
-import { Plus, Mic, IndianRupee, LogIn, LogOut, RefreshCw } from "lucide-react";
+import { Plus, Mic, Sparkles, IndianRupee, LogIn, LogOut, RefreshCw } from "lucide-react";
 import { DESKTOP_NAV_ITEMS } from "@/lib/constants/navigation";
 import { NavIcon } from "@/components/ui/NavIcon";
 import { Button } from "@/components/ui/Button";
 import { useQuickAdd } from "@/components/expenses/QuickAddProvider";
+import { useAssistant } from "@/components/assistant/AssistantDrawerProvider";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { useExpenses } from "@/hooks/use-expenses";
 import { cn } from "@/lib/utils/cn";
@@ -24,6 +25,7 @@ export function Sidebar() {
     () => false
   );
   const { openQuickAdd } = useQuickAdd();
+  const { openAssistant } = useAssistant();
   const { user: rawUser, loading: rawLoading, signOut } = useAuth();
   const { sync } = useExpenses();
 
@@ -74,6 +76,15 @@ export function Sidebar() {
         >
           <Mic className="w-3.5 h-3.5" aria-hidden="true" />
           Speak Expense
+        </Button>
+        <Button
+          onClick={openAssistant}
+          variant="secondary"
+          className="w-full justify-center"
+          size="sm"
+        >
+          <Sparkles className="w-3.5 h-3.5 text-[#2563EB]" aria-hidden="true" />
+          Ask AI Assistant
         </Button>
       </div>
 

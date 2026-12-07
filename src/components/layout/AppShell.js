@@ -6,6 +6,7 @@ import { AuthProvider } from "@/components/auth/AuthProvider";
 import { ExpenseDataProvider, useExpenses } from "@/hooks/use-expenses";
 import { QuickAddProvider } from "@/components/expenses/QuickAddProvider";
 import { QuickAddModal } from "@/components/expenses/QuickAddModal";
+import { AssistantDrawerProvider } from "@/components/assistant/AssistantDrawerProvider";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { TopBar } from "@/components/layout/TopBar";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
@@ -57,7 +58,8 @@ export function AppShell({ children }) {
     <AuthProvider>
       <ExpenseDataProvider>
         <QuickAddProvider>
-          <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A]">
+          <AssistantDrawerProvider>
+            <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A]">
             <Suspense
               fallback={
                 <aside className="hidden lg:flex lg:w-64 lg:fixed lg:inset-y-0 lg:left-0 bg-white border-r border-[#E2E8F0] z-30" />
@@ -83,7 +85,8 @@ export function AppShell({ children }) {
             <FeedbackToast />
             <PwaManager />
             <QuickAddModal />
-          </div>
+            </div>
+          </AssistantDrawerProvider>
         </QuickAddProvider>
       </ExpenseDataProvider>
     </AuthProvider>

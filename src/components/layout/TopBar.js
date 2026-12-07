@@ -6,6 +6,7 @@ import { useSyncExternalStore } from "react";
 import {
   Mic,
   Plus,
+  Sparkles,
   IndianRupee,
   Wifi,
   WifiOff,
@@ -17,6 +18,7 @@ import { PAGE_TITLES } from "@/lib/constants/navigation";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { useQuickAdd } from "@/components/expenses/QuickAddProvider";
+import { useAssistant } from "@/components/assistant/AssistantDrawerProvider";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { useOnlineStatus } from "@/hooks/use-online-status";
 import { useExpenses } from "@/hooks/use-expenses";
@@ -33,6 +35,7 @@ function getClientDateSnapshot() {
 export function TopBar() {
   const pathname = usePathname();
   const { openQuickAdd } = useQuickAdd();
+  const { openAssistant } = useAssistant();
   const hydrated = useSyncExternalStore(
     subscribeNoop,
     () => true,
@@ -130,6 +133,17 @@ export function TopBar() {
               </span>
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={openAssistant}
+            className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-medium text-[#0F172A] hover:bg-[#F1F5F9] cursor-pointer"
+            title="Ask AI Spending Assistant"
+            aria-label="Ask AI Spending Assistant"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-[#2563EB]" aria-hidden="true" />
+            <span className="hidden sm:inline">Ask AI</span>
+          </button>
 
           <Button
             variant="soft"
