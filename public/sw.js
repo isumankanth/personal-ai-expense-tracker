@@ -1,10 +1,9 @@
-const CACHE_VERSION = "expense-ai-shell-v1";
+const CACHE_VERSION = "expense-ai-shell-v2";
 const STATIC_SHELL_URLS = [
   "/offline.html",
   "/manifest.json",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
-  "/icons/icon.svg",
 ];
 
 self.addEventListener("install", (event) => {
