@@ -1,7 +1,14 @@
 import { buildMonthlyReport } from "../../services/report-service.js";
 import { formatINR, getKolkataDateString } from "../utils/format.js";
 
-const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
+
+export function normalizeGeminiModel(rawModel) {
+  const cleaned = String(rawModel || "")
+    .trim()
+    .replace(/^models\//i, "");
+  return cleaned || DEFAULT_GEMINI_MODEL;
+}
 
 /**
  * Builds a deterministic, read-only financial context summary from all user records
@@ -236,6 +243,56 @@ VERIFIED USER FINANCIAL DATA (JSON):
 ${JSON.stringify(contextSummary)}`;
 }
 
+async function requestGeminiGenerateContent({
+  apiKey,
+  model,
+  systemInstruction,
+  contents,
+  signal,
+}) {
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+    model
+  )}:generateContent`;
+
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": apiKey,
+    },
+    body: JSON.stringify({
+      system_instruction: {
+        parts: [{ text: systemInstruction }],
+      },
+      contents,
+      generationConfig: {
+        maxOutputTokens: 1024,
+      },
+    }),
+    signal,
+  });
+
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const msg = payload?.error?.message || `Gemini API failed (${response.status})`;
+    const err = new Error(msg);
+    err.status = response.status;
+    throw err;
+  }
+
+  const answer =
+    payload?.candidates?.[0]?.content?.parts
+      ?.map((p) => p?.text || "")
+      .join("")
+      .trim() || "";
+
+  if (!answer) {
+    throw new Error("Gemini returned an empty response. Please rephrase your question.");
+  }
+
+  return { answer, model };
+}
+
 /**
  * Calls Google Gemini API server-side to answer a user's spending question
  * using their verified financial context.
@@ -252,10 +309,8 @@ export async function askGeminiReportAssistant({
     );
   }
 
-  const model = process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    model
-  )}:generateContent`;
+  const model = normalizeGeminiModel(process.env.GEMINI_MODEL);
+  const systemInstruction = buildSystemInstruction(financialContext);
 
   const contents = [];
   for (const turn of history.slice(-10)) {
@@ -274,44 +329,36 @@ export async function askGeminiReportAssistant({
   const timeout = setTimeout(() => controller.abort(), 20000);
 
   try {
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey,
-      },
-      body: JSON.stringify({
-        system_instruction: {
-          parts: [{ text: buildSystemInstruction(financialContext) }],
-        },
+    let result;
+    try {
+      result = await requestGeminiGenerateContent({
+        apiKey,
+        model,
+        systemInstruction,
         contents,
-        generationConfig: {
-          temperature: 0.2,
-          maxOutputTokens: 1024,
-        },
-      }),
-      signal: controller.signal,
-    });
-
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      const msg = payload?.error?.message || `Gemini API failed (${response.status})`;
-      throw new Error(msg);
-    }
-
-    const answer =
-      payload?.candidates?.[0]?.content?.parts
-        ?.map((p) => p?.text || "")
-        .join("")
-        .trim() || "";
-
-    if (!answer) {
-      throw new Error("Gemini returned an empty response. Please rephrase your question.");
+        signal: controller.signal,
+      });
+    } catch (err) {
+      // Automatically recover if an older GEMINI_MODEL env var (e.g. gemini-2.5-flash)
+      // was rejected as no longer available to new users.
+      const isDeprecatedModelError =
+        model !== DEFAULT_GEMINI_MODEL &&
+        /no longer available/i.test(err?.message || "");
+      if (!isDeprecatedModelError) {
+        throw err;
+      }
+      result = await requestGeminiGenerateContent({
+        apiKey,
+        model: DEFAULT_GEMINI_MODEL,
+        systemInstruction,
+        contents,
+        signal: controller.signal,
+      });
     }
 
     return {
-      answer,
-      model,
+      answer: result.answer,
+      model: result.model,
       generatedAt: new Date().toISOString(),
     };
   } finally {

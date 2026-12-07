@@ -11,7 +11,12 @@ import {
   parseAndValidateImportCsv,
   validateBackupPayload,
 } from "../src/lib/utils/export-import.js";
-import { buildFinancialContextSummary } from "../src/lib/ai/report-assistant.js";
+import {
+  DEFAULT_GEMINI_MODEL,
+  normalizeGeminiModel,
+  buildFinancialContextSummary,
+  askGeminiReportAssistant,
+} from "../src/lib/ai/report-assistant.js";
 
 test("normalizeAiParseResult handles missing amount/description, refunds, and never guesses payment method", () => {
   const missingAmount = normalizeAiParseResult(
@@ -239,4 +244,74 @@ test("buildFinancialContextSummary aggregates expenses, monthly rollups, payment
   assert.equal(summary.budgets[1].scope, "Food & Drinks");
   assert.equal(summary.budgets[1].spent, 150);
   assert.equal(summary.recentTransactions.length, 3);
+});
+
+test("normalizeGeminiModel strips models/ prefix and defaults to gemini-3.5-flash-lite", () => {
+  assert.equal(DEFAULT_GEMINI_MODEL, "gemini-3.5-flash-lite");
+  assert.equal(normalizeGeminiModel(""), "gemini-3.5-flash-lite");
+  assert.equal(
+    normalizeGeminiModel("models/gemini-3.5-flash-lite"),
+    "gemini-3.5-flash-lite"
+  );
+  assert.equal(
+    normalizeGeminiModel("  gemini-3.5-flash-lite "),
+    "gemini-3.5-flash-lite"
+  );
+});
+
+test("askGeminiReportAssistant falls back to gemini-3.5-flash-lite if GEMINI_MODEL is deprecated", async () => {
+  const prevKey = process.env.GEMINI_API_KEY;
+  const prevModel = process.env.GEMINI_MODEL;
+  const prevFetch = global.fetch;
+  const requestedUrls = [];
+
+  process.env.GEMINI_API_KEY = "test-key";
+  process.env.GEMINI_MODEL = "gemini-2.5-flash";
+  global.fetch = async (url) => {
+    requestedUrls.push(url);
+    if (requestedUrls.length === 1) {
+      return new Response(
+        JSON.stringify({
+          error: {
+            message:
+              "This model models/gemini-2.5-flash is no longer available to new users.",
+          },
+        }),
+        { status: 404, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    return new Response(
+      JSON.stringify({
+        candidates: [
+          {
+            content: {
+              parts: [{ text: "Your total spending this month is ₹150." }],
+            },
+          },
+        ],
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    );
+  };
+
+  try {
+    const result = await askGeminiReportAssistant({
+      question: "Summarize this month",
+      history: [],
+      financialContext: { totals: { lifetimeExpenseTotal: 150 } },
+    });
+    assert.equal(result.model, "gemini-3.5-flash-lite");
+    assert.equal(result.answer, "Your total spending this month is ₹150.");
+    assert.equal(requestedUrls.length, 2);
+    assert.ok(requestedUrls[0].includes("/models/gemini-2.5-flash:generateContent"));
+    assert.ok(
+      requestedUrls[1].includes("/models/gemini-3.5-flash-lite:generateContent")
+    );
+  } finally {
+    global.fetch = prevFetch;
+    if (prevKey === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = prevKey;
+    if (prevModel === undefined) delete process.env.GEMINI_MODEL;
+    else process.env.GEMINI_MODEL = prevModel;
+  }
 });

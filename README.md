@@ -23,7 +23,7 @@ SUPABASE_SERVICE_ROLE_KEY=
 GROQ_API_KEY=
 GROQ_MODEL=openai/gpt-oss-120b
 GEMINI_API_KEY=
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.5-flash-lite
 NEXT_PUBLIC_APP_URL=http://localhost:3000
 ```
 
